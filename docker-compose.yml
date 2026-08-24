@@ -1,0 +1,26 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: wpc-hub-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: wpcroot123
+      MYSQL_DATABASE: wpc_hub
+      MYSQL_USER: wpc_user
+      MYSQL_PASSWORD: wpc123
+    ports:
+      - "3306:3306"
+    volumes:
+      - wpc_mysql_data:/var/lib/mysql
+    command: --default-authentication-plugin=mysql_native_password --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-pwpcroot123"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  wpc_mysql_data:
+    driver: local

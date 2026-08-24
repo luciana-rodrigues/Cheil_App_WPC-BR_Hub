@@ -1,0 +1,316 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// AUTH & PERMISSIONS
+// ==========================================
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      String   @default("VIEWER") // ADMIN | EDITOR | VIEWER
+  avatar    String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  permissions    UserPermission[]
+  wikiPages      WikiPage[]
+  glossaryTerms  GlossaryTerm[]
+  guides         Guide[]
+  courses        TutorialCourse[]
+  usefulLinks    UsefulLink[]
+  aiProjects     AIProject[]
+  aiCards        AIProjectCard[]  @relation("CardAuthor")
+  assignedCards  AIProjectCard[]  @relation("CardAssignee")
+  todoItems      TodoItem[]
+  teamMember     TeamMember?
+  repoAssets     RepositoryAsset[]
+  refreshTokens  RefreshToken[]
+  lessonProgress LessonProgress[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@map("refresh_tokens")
+}
+
+model UserPermission {
+  id        String  @id @default(uuid())
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  module    String  // WIKI | GLOSSARY | GUIDES | TUTORIALS | USEFUL_LINKS | AI_PROJECTS | TODO | TEAM | JIRA_MONITOR | REPOSITORIES | QA | REPORTS | ADMIN_PANEL
+  canView   Boolean @default(false)
+  canEdit   Boolean @default(false)
+  canDelete Boolean @default(false)
+
+  @@unique([userId, module])
+  @@map("user_permissions")
+}
+
+// ==========================================
+// CONHECIMENTO - WIKI
+// ==========================================
+
+model WikiPage {
+  id             String     @id @default(uuid())
+  title          String
+  content        String?    // JSON stored as string
+  icon           String?    @default("📄")
+  parentId       String?
+  parent         WikiPage?  @relation("WikiHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children       WikiPage[] @relation("WikiHierarchy")
+  isExcalidraw   Boolean    @default(false)
+  excalidrawData String?    // JSON stored as string
+  authorId       String
+  author         User       @relation(fields: [authorId], references: [id])
+  order          Int        @default(0)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  @@map("wiki_pages")
+}
+
+// ==========================================
+// CONHECIMENTO - GLOSSARIO
+// ==========================================
+
+model GlossaryTerm {
+  id          String   @id @default(uuid())
+  term        String
+  definition  String
+  explanation String?
+  category    String?
+  authorId    String
+  author      User     @relation(fields: [authorId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("glossary_terms")
+}
+
+// ==========================================
+// CONHECIMENTO - GUIDES
+// ==========================================
+
+model Guide {
+  id          String   @id @default(uuid())
+  title       String
+  description String?
+  filePath    String
+  fileType    String
+  fileSize    Int
+  category    String?
+  authorId    String
+  author      User     @relation(fields: [authorId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("guides")
+}
+
+// ==========================================
+// CONHECIMENTO - TUTORIAIS EM VIDEO
+// ==========================================
+
+model TutorialCourse {
+  id          String           @id @default(uuid())
+  title       String
+  description String?
+  thumbnail   String?
+  category    String?
+  authorId    String
+  author      User             @relation(fields: [authorId], references: [id])
+  lessons     TutorialLesson[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@map("tutorial_courses")
+}
+
+model TutorialLesson {
+  id          String           @id @default(uuid())
+  title       String
+  description String?
+  videoUrl    String
+  videoType   String           @default("url")
+  duration    Int?
+  order       Int              @default(0)
+  courseId    String
+  course      TutorialCourse   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  progress    LessonProgress[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@map("tutorial_lessons")
+}
+
+model LessonProgress {
+  id          String         @id @default(uuid())
+  userId      String
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId    String
+  lesson      TutorialLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  completed   Boolean        @default(false)
+  progressSec Int            @default(0)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@unique([userId, lessonId])
+  @@map("lesson_progress")
+}
+
+// ==========================================
+// CONHECIMENTO - LINKS UTEIS
+// ==========================================
+
+model UsefulLink {
+  id          String   @id @default(uuid())
+  title       String
+  url         String
+  description String?
+  category    String?
+  icon        String?
+  authorId    String
+  author      User     @relation(fields: [authorId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("useful_links")
+}
+
+// ==========================================
+// GESTAO - PROJETOS DE IA
+// ==========================================
+
+model AIProject {
+  id          String          @id @default(uuid())
+  name        String
+  description String?
+  columns     String          @default("[\"BACKLOG\",\"TODO\",\"IN_PROGRESS\",\"REVIEW\",\"DONE\"]")
+  authorId    String
+  author      User            @relation(fields: [authorId], references: [id])
+  cards       AIProjectCard[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@map("ai_projects")
+}
+
+model AIProjectCard {
+  id          String    @id @default(uuid())
+  title       String
+  description String?
+  content     String?   // JSON stored as string
+  status      String    @default("BACKLOG") // BACKLOG | TODO | IN_PROGRESS | REVIEW | DONE
+  priority    String    @default("MEDIUM")  // LOW | MEDIUM | HIGH | URGENT
+  order       Int       @default(0)
+  projectId   String
+  project     AIProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  authorId    String
+  author      User      @relation("CardAuthor", fields: [authorId], references: [id])
+  assigneeId  String?
+  assignee    User?     @relation("CardAssignee", fields: [assigneeId], references: [id])
+  dueDate     DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("ai_project_cards")
+}
+
+// ==========================================
+// GESTAO - TODO
+// ==========================================
+
+model TodoItem {
+  id          String   @id @default(uuid())
+  title       String
+  description String?
+  column      String   @default("TODO")    // TODO | IN_PROGRESS | DONE
+  priority    String   @default("MEDIUM")  // LOW | MEDIUM | HIGH
+  order       Int      @default(0)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dueDate     DateTime?
+  reminderAt  DateTime?
+  completed   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("todo_items")
+}
+
+// ==========================================
+// GESTAO - EQUIPE
+// ==========================================
+
+model TeamMember {
+  id            String    @id @default(uuid())
+  userId        String    @unique
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  position      String?
+  department    String?
+  birthday      DateTime?
+  phone         String?
+  vacationStart DateTime?
+  vacationEnd   DateTime?
+  dayOff        String?
+  customIds     String?   // JSON stored as string
+  notes         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@map("team_members")
+}
+
+// ==========================================
+// REPOSITORIOS
+// ==========================================
+
+model RepositoryAsset {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  filePath    String
+  fileType    String
+  fileSize    Int
+  repository  String   // SCOM | SHOP_APP
+  category    String?
+  authorId    String
+  author      User     @relation(fields: [authorId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("repository_assets")
+}
+
+// ==========================================
+// BACKUP
+// ==========================================
+
+model BackupRecord {
+  id          String   @id @default(uuid())
+  filename    String
+  size        Int
+  description String?
+  createdAt   DateTime @default(now())
+
+  @@map("backup_records")
+}

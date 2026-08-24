@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build outputs
+dist/
+build/
+*.tsbuildinfo
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Uploads (don't commit uploaded files)
+server/uploads/*
+!server/uploads/.gitkeep
+
+# Backups
+server/backups/*
+!server/backups/.gitkeep
+
+# Prisma generated
+server/node_modules/.prisma/
